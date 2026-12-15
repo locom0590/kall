@@ -13,16 +13,16 @@
 /* Tek sütun ölçüm aleti: açık zemin, mürekkep metin, tek vurgu rengi; sayılar eş aralıklı yazıyla */
 :root{
   --bg:#EEF2F1; --surface:#FFFFFF; --ink:#13201E; --muted:#566763; --line:#D3DCD9; --accent:#0A6B60; --accent-ink:#FFFFFF;
-  --ok:#1F6B3A; --warn:#8A5A00; --bad:#A3261D; --rec:#0E1A19; --rec-ink:#EAF2F0;
+  --ok:#1F6B3A; --warn:#8A5A00; --bad:#A3261D; --rec:#0E1A19; --rec-ink:#EAF2F0; --legA:#1F5FA8; --legB:#C2601A;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --bg:#0F1716; --surface:#172220; --ink:#E6EEEC; --muted:#93A5A1; --line:#2A3936; --accent:#4FC4B4; --accent-ink:#06201C;
-  --ok:#6FD08F; --warn:#E5B454; --bad:#F08A80; --rec:#060B0A; --rec-ink:#EAF2F0;}}
+  --ok:#6FD08F; --warn:#E5B454; --bad:#F08A80; --rec:#060B0A; --rec-ink:#EAF2F0; --legA:#7DB4F2; --legB:#F2A25C;}}
 :root[data-theme="dark"]{color-scheme:dark;
   --bg:#0F1716; --surface:#172220; --ink:#E6EEEC; --muted:#93A5A1; --line:#2A3936; --accent:#4FC4B4; --accent-ink:#06201C;
-  --ok:#6FD08F; --warn:#E5B454; --bad:#F08A80; --rec:#060B0A; --rec-ink:#EAF2F0;}
+  --ok:#6FD08F; --warn:#E5B454; --bad:#F08A80; --rec:#060B0A; --rec-ink:#EAF2F0; --legA:#7DB4F2; --legB:#F2A25C;}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;overscroll-behavior:none;-webkit-text-size-adjust:100%}
@@ -52,17 +52,19 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 </style>
 <main id="home" class="screen">
   <header>
-    <p class="tag">İlk prototip · v0.3</p>
+    <p class="tag">İlk prototip · v0.4</p>
     <h1>Yürüme ölçümü</h1>
   </header>
   <ol class="steps">
+    <li>Hazır'a bas. Telefonu bağlamadan önce basabilirsin.</li>
     <li>Telefonu ekranı dışa bakacak şekilde sakruma kemerle sıkıca sabitle.</li>
-    <li>Başlat'a bas. 5 saniyelik geri sayım biter, uzun bip gelir, hasta yürür.</li>
-    <li>Koridorun sonunda hasta durur. Ekrandaki düğmeyi 2 saniye basılı tut.</li>
+    <li>Hasta yürür. Kayıt kendiliğinden başlar (tek bip), hasta 3 saniye durunca biter (çift bip).</li>
+    <li>Yeni geçiş için hasta çift bipten sonra döner ve yürür. Hepsi bitince ekrandaki düğmeyi 2 saniye basılı tut.</li>
   </ol>
-  <button id="startBtn" class="primary" type="button">Başlat</button>
+  <button id="startBtn" class="primary" type="button">Hazır</button>
   <p id="homeMsg" class="msg" role="alert" hidden></p>
-  <p class="muted">Bip sesi için telefonun sessiz modu kapalı olmalı. Bir geçiş bir kayıttır, dönüş yaptırma.</p>
+  <button id="backBtn" class="ghost" type="button" hidden></button>
+  <p class="muted">Bip sesi için telefonun sessiz modu kapalı olmalı. Dönüşte durmadan yürünürse iki geçiş tek kayıtta birleşir.</p>
   <p class="tag" id="offState">Çevrimdışı kullanım: denetleniyor</p>
   <section class="samples">
     <h2>Sensörsüz deneme</h2>
@@ -75,18 +77,21 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 </main>
 
 <style>
-.overlay{position:fixed;inset:0;background:var(--rec);color:var(--rec-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:10}
+.overlay{position:fixed;inset:0;background:var(--rec);color:var(--rec-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:10}
 #recLabel{font-size:18px;opacity:.8}
-#recBig{font-family:var(--mono);font-size:96px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
-#holdBtn{position:relative;overflow:hidden;width:min(72vw,280px);aspect-ratio:1;border-radius:50%;border:2px solid var(--rec-ink);background:transparent;color:var(--rec-ink);font-size:20px;font-weight:500;line-height:1.3;touch-action:none}
+#recBig{font-family:var(--mono);font-size:72px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
+#recSub{font-size:15px;opacity:.8;min-height:44px;max-width:320px}
+#holdBtn{position:relative;overflow:hidden;width:min(64vw,240px);aspect-ratio:1;border-radius:50%;border:2px solid var(--rec-ink);background:transparent;color:var(--rec-ink);font-size:19px;font-weight:500;line-height:1.3;touch-action:none}
 #holdBtn span{position:relative;z-index:1}
 #holdFill{position:absolute;inset:0;background:#1F8A7B;transform:scaleY(0);transform-origin:bottom;transition:transform .15s linear}
 #holdBtn.holding #holdFill{transform:scaleY(1);transition:transform 2s linear}
+.overlay.recording{background:#0B3B35}
 </style>
 <div id="rec" class="overlay" hidden>
-  <p id="recLabel">Hasta hazır beklesin</p>
-  <p id="recBig">5</p>
-  <button id="holdBtn" type="button" hidden><i id="holdFill"></i><span>Bitirmek için<br>2 sn basılı tut</span></button>
+  <p id="recLabel">Dinliyor</p>
+  <p id="recBig">0 geçiş</p>
+  <p id="recSub">Hasta yürüyünce kayıt başlar.</p>
+  <button id="holdBtn" type="button"><i id="holdFill"></i><span>Bitirmek için<br>2 sn basılı tut</span></button>
 </div>
 
 <style>
@@ -111,6 +116,21 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .small{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .sampleNote{border:1px dashed var(--warn);color:var(--warn);padding:8px 12px;border-radius:8px;font-size:14px}
 .foot{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-size:11px;font-weight:500;color:var(--muted);text-align:right;padding:4px 6px;vertical-align:bottom;line-height:1.2}
+td{font-family:var(--mono);font-size:14px;text-align:right;padding:9px 6px;border-top:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr.sel td{background:var(--bg);font-weight:500}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.legs{display:grid;grid-template-columns:1fr auto auto auto;gap:8px 14px;align-items:baseline}
+.legs .h{font-size:11px;color:var(--muted);text-align:right}
+.legs .n{font-size:15px;font-weight:600}
+.legs .v{font-family:var(--mono);font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:baseline}
+.sw.a{background:var(--legA)} .sw.b{background:var(--legB);border-radius:50%}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}
 </style>
 <main id="result" class="screen" hidden>
   <header>
@@ -118,21 +138,34 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
     <h1>Sonuç</h1>
   </header>
   <p id="sampleNote" class="sampleNote" hidden>Örnek veri. Gerçek ölçüm değil.</p>
+  <div class="card">
+    <p class="cap">Geçişler. Ayrıntısını görmek için satıra dokun.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Geçiş</th><th>Adım</th><th>Adım<br>düz.</th><th>Çift adım<br>düz.</th><th>Kadans</th><th>Süre<br>farkı</th><th>Tepe<br>farkı</th></tr></thead>
+      <tbody id="passRows"></tbody>
+    </table></div>
+  </div>
   <div class="quality"><span id="qPill" class="pill ok">Geçerli</span><p id="qText"></p></div>
   <div class="card" id="overCard">
-    <p class="cap">Kaydın tamamı. Ölçüme girecek bölümü iki tutamağı sürükleyerek seç.</p>
-    <canvas id="over" role="img" aria-label="Kaydın tamamı ve seçili bölüm"></canvas>
+    <p class="cap" id="overCap">Geçişin tamamı. Ölçüme girecek bölümü iki tutamağı sürükleyerek seç.</p>
+    <canvas id="over" role="img" aria-label="Geçişin tamamı ve seçili bölüm"></canvas>
     <div class="selrow"><span class="small" id="selText"></span><button id="autoBtn" class="link" type="button" hidden>Otomatik seçime dön</button></div>
   </div>
   <div id="resBody" style="display:flex;flex-direction:column;gap:20px">
     <div class="card">
-      <p class="cap">Dikey ivme, seçili bölümün ortasından 6 saniye (m/s²)</p>
-      <canvas id="wave" role="img" aria-label="Dikey ivme dalgası"></canvas>
+      <p class="cap">Dikey ivme, seçili bölümün ortasından 6 saniye (m/s²). Adımlar iki bacağa göre renkli.</p>
+      <canvas id="wave" role="img" aria-label="Dikey ivme dalgası, adımlar iki renkte"></canvas>
+      <div class="legend"><span><i class="sw a"></i>mavi: tepesi yüksek olan bacak</span><span><i class="sw b"></i>turuncu: diğer bacak</span></div>
+    </div>
+    <div class="card">
+      <p class="cap">Bacaklar arası fark</p>
+      <div class="legs" id="legs"></div>
+      <p class="cap" id="legsNote" style="margin:10px 0 0"></p>
     </div>
     <div class="metrics">
       <div class="card metric">
         <span class="name">Adım düzenliliği</span><span class="val" id="vAd1"></span>
-        <span class="sub">sağ ve sol adımın benzerliği</span>
+        <span class="sub">iki bacağın adımlarının benzerliği</span>
         <div class="bar"><i id="bAd1"></i></div>
         <div class="scale"><span>0</span><span>1</span></div>
       </div>
@@ -151,9 +184,9 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
   </div>
   <div class="row">
     <button id="againBtn" class="ghost" type="button">Yeni ölçüm</button>
-    <button id="csvBtn" class="ghost" type="button">Ham veriyi indir (CSV)</button>
+    <button id="csvBtn" class="ghost" type="button">Bu geçişin ham verisi (CSV)</button>
   </div>
-  <p class="foot">İlk prototip. Sayılar kameralı sisteme karşı doğrulanmadı, klinik karar için kullanılmaz. Veri telefondan dışarı çıkmaz.</p>
+  <p class="foot">İlk prototip. Sayılar kameralı sisteme karşı doğrulanmadı, klinik karar için kullanılmaz. Veri telefondan dışarı çıkmaz. Geçişler bu telefonda saklanır, yeni ölçüm başlayınca silinir.</p>
 </main>
 
 <script>
@@ -334,6 +367,130 @@ const GaitCore = (() => {
     return { lag, conf: 0, fallback: true };
   }
 
+  function stepEvents(sig, l2) {
+    const v = sig.v, n = v.length, T1 = l2 / 2;
+    const out = { list: [], groups: null, unsure: false };
+    const sm = lowpass(v, Math.min(6, Math.max(0.8, 1.6 * FS / T1)));
+    const cand = [];
+    for (let i = 1; i < n - 1; i++) if (sm[i] > sm[i - 1] && sm[i] >= sm[i + 1] && sm[i] > 0) cand.push(i);
+    if (cand.length < 4) return out;
+    cand.sort((a, b) => sm[b] - sm[a]);
+    const ref = sm[cand[Math.floor(0.1 * (cand.length - 1))]];
+    const minSep = Math.max(3, Math.round(0.55 * T1)), blocked = new Uint8Array(n), ch = [];
+    for (const c of cand) {
+      if (blocked[c] || sm[c] < 0.05 * ref) continue;
+      ch.push(c);
+      for (let j = Math.max(0, c - minSep); j <= Math.min(n - 1, c + minSep); j++) blocked[j] = 1;
+    }
+    ch.sort((a, b) => a - b);
+    if (ch.length < 4) return out;
+    const q = Math.round(0.25 * T1);
+    const ev = ch.map((c) => { const p = argmaxIn(v, c - q, c + q); return { c, i: p, h: v[p], g: 0 }; });
+    let anti = null;
+    const strength = (x) => { if (!x) return -2; let a = 0, b = 0; for (let i = 0; i + l2 < x.length; i++) { a += x[i] * x[i + l2]; b += x[i] * x[i]; } return b > 0 ? a / b : -2; };
+    if (sig.yaw || sig.ml) anti = strength(sig.yaw) >= strength(sig.ml) ? sig.yaw : sig.ml;
+    let alt = 0, zc = null;
+    if (anti) {
+      const a = lowpass(anti, Math.min(6, Math.max(0.5, 2.2 * FS / l2)));
+      const af = lowpass(anti, Math.min(8, Math.max(1, 6 * FS / l2)));
+      const z = [];
+      for (let i = 0; i + 1 < n; i++) if ((af[i] <= 0) !== (af[i + 1] <= 0)) z.push(i + af[i] / (af[i] - af[i + 1]));
+      const zd = [0, 0], zn = [0, 0];
+      for (let j = 0; j + 1 < z.length; j++) {
+        const d = z[j + 1] - z[j];
+        if (d < 0.4 * T1 || d > 1.7 * T1) continue;
+        const g = a[Math.round((z[j] + z[j + 1]) / 2)] > 0 ? 0 : 1;
+        zd[g] += d / FS; zn[g]++;
+      }
+      if (zn[0] >= 3 && zn[1] >= 3) zc = [zd[0] / zn[0], zd[1] / zn[1]];
+      let bestTau = 0, bestM = -1;
+      for (let k = 0; k < 8; k++) {
+        const tau = Math.round(k * T1 / 8); let m = 0, cnt = 0;
+        for (const e of ev) if (e.c + tau < n) { m += Math.abs(a[e.c + tau]); cnt++; }
+        if (cnt && m / cnt > bestM) { bestM = m / cnt; bestTau = tau; }
+      }
+      for (const e of ev) e.g = a[Math.min(n - 1, e.c + bestTau)] > 0 ? 0 : 1;
+      for (let k = 0; k + 1 < ev.length; k++) if (ev[k].g !== ev[k + 1].g) alt++;
+      alt /= (ev.length - 1);
+    }
+    if (!anti || alt < 0.85) { out.unsure = !!anti; zc = null; ev.forEach((e, k) => { e.g = k % 2; }); }
+    const pk = [0, 0], pn = [0, 0], du = [0, 0], dn = [0, 0];
+    ev.forEach((e, k) => {
+      pk[e.g] += e.h; pn[e.g]++;
+      if (k + 1 < ev.length && ev[k + 1].g !== e.g) {
+        const d = ev[k + 1].i - e.i;
+        if (d >= 0.4 * T1 && d <= 1.7 * T1) { du[e.g] += d / FS; dn[e.g]++; }
+      }
+    });
+    out.list = ev;
+    if (pn[0] < 3 || pn[1] < 3 || (!zc && (dn[0] < 2 || dn[1] < 2))) return out;
+    let peak = [pk[0] / pn[0], pk[1] / pn[1]], dur = zc ? zc.slice() : [du[0] / dn[0], du[1] / dn[1]], cnt = [pn[0], pn[1]];
+    if (peak[1] > peak[0]) { peak.reverse(); dur.reverse(); cnt.reverse(); ev.forEach((e) => { e.g = 1 - e.g; }); }
+    const pct = (x, y) => 100 * Math.abs(x - y) / Math.max(Math.abs(x), Math.abs(y), 1e-9);
+    out.groups = { peak, dur, n: cnt, asymPeak: pct(peak[0], peak[1]), asymTime: pct(dur[0], dur[1]), timeSrc: zc ? 'pelvis' : 'tepe' };
+    return out;
+  }
+
+  // Canli akista yuruyusun basladigini ve bittigini bulur. Esikler gecicidir, gercek kayitla ayarlanacak.
+  function detector(opts) {
+    const o = Object.assign({ on: 0.25, off: 0.15, win: 1.5, startHold: 2.0, stopHold: 1.5, forceStart: 6.0, maxLen: 180, rate: 25 }, opts || {});
+    const R = o.rate, W = Math.round(o.win * R), RL = Math.round(3.2 * R), ring = new Float64Array(RL);
+    let state = 'idle', lastT = null, mean = 0, pos = 0, filled = 0, nextGrid = 0, activeSince = null, quietSince = null, recStart = 0, lastRhythm = -1, rhythmOk = false;
+    const at = (k) => ring[((pos - 1 - k) % RL + RL) % RL];
+    const rms = () => { const m = Math.min(filled, W); if (m < 5) return 0; let s = 0; for (let k = 0; k < m; k++) { const x = at(k); s += x * x; } return Math.sqrt(s / m); };
+    const rhythm = () => {
+      const m = Math.min(filled, RL); if (m < Math.round(1.8 * R)) return false;
+      const x = new Float64Array(m); let mu = 0;
+      for (let k = 0; k < m; k++) { x[k] = at(m - 1 - k); mu += x[k]; }
+      mu /= m; let a0 = 0; for (let k = 0; k < m; k++) { x[k] -= mu; a0 += x[k] * x[k]; }
+      if (!(a0 > 0)) return false;
+      const lo = Math.round(0.3 * R), hi = Math.min(Math.round(1.6 * R), Math.floor(m / 2));
+      let prev = -2, cur = -2, best = -2;
+      for (let lag = lo - 1; lag <= hi + 1; lag++) {
+        let s = 0; for (let k = 0; k + lag < m; k++) s += x[k] * x[k + lag];
+        const val = s / (m - lag) / (a0 / m);
+        if (lag > lo && cur >= prev && cur > val && cur > best) best = cur;
+        prev = cur; cur = val;
+      }
+      return best >= 0.35;
+    };
+    return {
+      get state() { return state; },
+      get level() { return rms(); },
+      reset() { state = 'idle'; lastT = null; filled = 0; activeSince = null; quietSince = null; },
+      push(t, ax, ay, az) {
+        const m = Math.hypot(ax, ay, az);
+        if (lastT === null) { lastT = t; mean = m; nextGrid = t; return null; }
+        const dt = t - lastT;
+        if (!(dt > 0)) return null;
+        if (dt > 1.0) {
+          const was = state; state = 'idle'; lastT = t; mean = m; nextGrid = t; filled = 0; activeSince = null; quietSince = null;
+          return was === 'rec' ? 'stop' : null;
+        }
+        lastT = t;
+        mean += (1 - Math.exp(-dt / 1.5)) * (m - mean);
+        const dyn = m - mean;
+        while (nextGrid <= t) { ring[pos] = dyn; pos = (pos + 1) % RL; if (filled < RL) filled++; nextGrid += 1 / R; }
+        const lev = rms();
+        if (state === 'idle') {
+          if (lev > o.on) {
+            if (activeSince === null) { activeSince = t; rhythmOk = false; lastRhythm = -1; }
+            const d = t - activeSince;
+            if (d >= o.startHold && !rhythmOk && t - lastRhythm >= 0.2) { lastRhythm = t; rhythmOk = rhythm(); }
+            if ((d >= o.startHold && rhythmOk) || d >= o.forceStart) { state = 'rec'; recStart = t; quietSince = null; return 'start'; }
+          } else if (lev < o.off) activeSince = null;
+          return null;
+        }
+        if (lev < o.off) {
+          if (quietSince === null) quietSince = t;
+          if (t - quietSince >= o.stopHold) { state = 'idle'; activeSince = null; return 'stop'; }
+        } else quietSince = null;
+        if (t - recStart >= o.maxLen) { state = 'idle'; activeSince = null; return 'stop'; }
+        return null;
+      }
+    };
+  }
+
   function prepare(rec) {
     const p = { ok: false, flags: [], auto: null };
     const rs = resample(rec);
@@ -357,6 +514,8 @@ const GaitCore = (() => {
     res.sel = [i0, i1];
     if (i1 - i0 < 4 * FS) { res.flags.push('selShort'); return res; }
     const sig = signals(p.rs, i0, i1);
+    let pw = 0; for (let i = 0; i < sig.v.length; i++) pw += sig.v[i] * sig.v[i];
+    if (Math.sqrt(pw / sig.v.length) < 0.06) { res.flags.push('still'); return res; }
     const st = strideLag(sig);
     if (!st) { res.flags.push('noRhythm'); return res; }
     const n = sig.v.length;
@@ -377,6 +536,11 @@ const GaitCore = (() => {
     res.conf = st.conf;
     const w = Math.min(n, 6 * FS), w0 = Math.floor((n - w) / 2);
     res.wave = sig.v.slice(w0, w0 + w);
+    res.waveStart = w0;
+    const se = stepEvents(sig, l2);
+    res.events = se.list.map((e) => ({ i: e.i, c: e.c, g: e.g }));
+    res.groups = se.groups;
+    if (se.unsure) res.flags.push('groupUnsure');
     if (st.fallback) res.flags.push('fallback');
     else if (st.conf < 0.2) res.flags.push('lowConf');
     if (res.steps < 10) res.flags.push('fewSteps');
@@ -418,9 +582,9 @@ const GaitCore = (() => {
         const ph = (t - st.t) / st.d, sgn = st.right ? 1 : -1;
         const sharp = st.right ? 1 : (kind === 'aksayan' ? 0.4 : 1);
         V = p.amp * st.a * (Math.exp(-Math.pow((ph - 0.14) / 0.07, 2)) * sharp + 0.55 * Math.sin(2 * Math.PI * ph - 0.6) - 0.1);
-        ML = sgn * 0.9 * st.a * Math.sin(Math.PI * ph);
+        ML = sgn * 0.9 * (0.55 / st.d) * Math.sin(Math.PI * ph);
         AP = 0.8 * st.a * Math.sin(2 * Math.PI * ph + 0.4);
-        yaw = sgn * 28 * st.a * Math.sin(Math.PI * ph);
+        yaw = sgn * 28 * (0.55 / st.d) * Math.sin(Math.PI * ph);
       }
       V += 0.12 * gauss(); ML += 0.1 * gauss(); AP += 0.1 * gauss(); yaw += 1.5 * gauss();
       const Vg = V + 9.81;
@@ -435,26 +599,31 @@ const GaitCore = (() => {
     return rec;
   }
 
-  return { prepare, measure, analyze, synth, FS };
+  return { prepare, measure, analyze, detector, synth, FS };
 })();
 if (typeof module !== 'undefined') module.exports = GaitCore;
 </script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const HOLD_MS = 2000, COUNT = 5, MAX_S = 180;
-  let actx = null, wake = null, recording = false, evCount = 0, buf = null, lastRaw = null, lastStamp = null;
-  let holdTimer = null, tick = null, recStart = 0, maxTimer = null, lastRes = null, cur = null, drag = null;
-  const MIN_SEL = 4 * GaitCore.FS;
+  const FS = GaitCore.FS, HOLD_MS = 2000, RING_S = 120, PRE_S = 8, MIN_STEPS = 6, MIN_SEL = 4 * FS, LS_KEY = 'yurume-olcumu-gecisler-v1';
+  const KEYS = ['t', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'];
+  let actx = null, wake = null, ses = null, passes = [], cur = 0, isSample = false, drag = null, holdTimer = null, uiTick = null, lastRes = null;
 
-  function show(id) { for (const s of ['home', 'rec', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); }
-  function homeError(text) { $('homeMsg').textContent = text; $('homeMsg').hidden = false; show('home'); }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const tr = (x, d) => x.toFixed(d).replace('.', ',');
+  function show(id) { for (const s of ['home', 'rec', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); }
+  function homeError(text) { $('homeMsg').textContent = text; $('homeMsg').hidden = false; show('home'); refreshHome(); }
+  function refreshHome() {
+    const b = $('backBtn');
+    b.hidden = !passes.length || isSample;
+    b.textContent = 'Son sonuçlara dön (' + passes.length + ' geçiş)';
+  }
 
-  function beep(freq, dur) {
+  function beep(freq, dur, delay) {
     if (!actx) return;
     try {
-      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + (delay || 0);
       o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.7, t + 0.01);
@@ -462,25 +631,95 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
       o.start(t); o.stop(t + dur + 0.03);
     } catch (e) {}
   }
+  async function wakeOn() { try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  function wakeOff() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
+  document.addEventListener('visibilitychange', () => { if (ses && document.visibilityState === 'visible') wakeOn(); });
 
-  async function lockScreenOn() { try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
-  function lockScreenOff() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
-  document.addEventListener('visibilitychange', () => { if (recording && document.visibilityState === 'visible') lockScreenOn(); });
-
-  function onMotion(e) {
-    const a = e.accelerationIncludingGravity;
-    if (!a || a.x == null || a.y == null || a.z == null) return;
-    evCount++;
-    if (!recording) return;
-    const r = e.rotationRate;
-    buf.t.push((e.timeStamp > 0 ? e.timeStamp : performance.now()) / 1000);
-    buf.ax.push(a.x); buf.ay.push(a.y); buf.az.push(a.z);
-    buf.gx.push(r && r.beta != null ? r.beta : NaN);
-    buf.gy.push(r && r.gamma != null ? r.gamma : NaN);
-    buf.gz.push(r && r.alpha != null ? r.alpha : NaN);
+  // ---- gecis degerlendirme ve saklama ----
+  function makePass(rec, manual, stamp, sel) {
+    const prep = GaitCore.prepare(rec);
+    if (!prep.ok) return null;
+    if (!manual && !prep.auto) return null;
+    const a = sel || prep.auto || [0, prep.n];
+    const p = { rec, prep, i0: Math.max(0, a[0]), i1: Math.min(prep.n, a[1]), stamp: stamp || new Date(), manual: !!manual };
+    p.res = calc(p);
+    if (!manual && (!p.res.ok || p.res.steps < MIN_STEPS)) return null;
+    return p;
+  }
+  function calc(p) {
+    const res = GaitCore.measure(p.prep, p.i0, p.i1);
+    if (!p.prep.auto) res.flags.unshift('noWalkManual');
+    return res;
+  }
+  function save() {
+    if (isSample) return;
+    try {
+      const r3 = (arr) => arr.map((x) => (isFinite(x) ? Math.round(x * 1000) / 1000 : null));
+      let keep = passes.slice();
+      while (keep.length) {
+        const data = JSON.stringify({ v: 1, passes: keep.map((p) => ({ stamp: p.stamp.getTime(), manual: p.manual, sel: [p.i0, p.i1], rec: Object.fromEntries(KEYS.map((k) => [k, r3(p.rec[k])])) })) });
+        try { localStorage.setItem(LS_KEY, data); return; } catch (e) { keep = keep.slice(1); }
+      }
+      localStorage.removeItem(LS_KEY);
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(LS_KEY); if (!raw) return;
+      const d = JSON.parse(raw); if (!d || d.v !== 1) return;
+      for (const q of d.passes) {
+        const rec = {}; for (const k of KEYS) rec[k] = (q.rec[k] || []).map((x) => (x === null ? NaN : x));
+        const p = makePass(rec, true, new Date(q.stamp), q.sel);
+        if (p) { p.manual = !!q.manual; passes.push(p); }
+      }
+    } catch (e) {}
   }
 
-  async function start() {
+  // ---- oturum: dinleme, otomatik baslama ve bitis ----
+  function sliceRing(from, to) {
+    const r = ses.ring, out = {}; for (const k of KEYS) out[k] = [];
+    for (let i = 0; i < r.t.length; i++) if (r.t[i] >= from && r.t[i] <= to) for (const k of KEYS) out[k].push(r[k][i]);
+    return out;
+  }
+  function closePass(tEnd, manual) {
+    const from = ses.recFrom; ses.recFrom = null; $('rec').classList.remove('recording');
+    const p = makePass(sliceRing(from, tEnd), manual);
+    if (p) { passes.push(p); save(); beep(660, 0.16); beep(660, 0.16, 0.24); ses.last = p; }
+    return p;
+  }
+  function onMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    if (!ses || !a || a.x == null || a.y == null || a.z == null) return;
+    ses.evCount++;
+    const r = e.rotationRate, ring = ses.ring;
+    const t = (e.timeStamp > 0 ? e.timeStamp : performance.now()) / 1000;
+    if (ring.t.length && !(t > ring.t[ring.t.length - 1])) return;
+    ring.t.push(t); ring.ax.push(a.x); ring.ay.push(a.y); ring.az.push(a.z);
+    ring.gx.push(r && r.beta != null ? r.beta : NaN);
+    ring.gy.push(r && r.gamma != null ? r.gamma : NaN);
+    ring.gz.push(r && r.alpha != null ? r.alpha : NaN);
+    if (ring.t.length % 600 === 0) {
+      let k = 0; while (k < ring.t.length && ring.t[k] < t - RING_S) k++;
+      if (k) for (const key of KEYS) ring[key].splice(0, k);
+    }
+    const ev = ses.det.push(t, a.x, a.y, a.z);
+    if (ev === 'start') { ses.recFrom = t - PRE_S; ses.recT0 = performance.now(); $('rec').classList.add('recording'); beep(990, 0.3); }
+    else if (ev === 'stop' && ses.recFrom !== null) closePass(t, false);
+  }
+  function drawSession() {
+    if (!ses) return;
+    const recording = ses.recFrom !== null;
+    $('recLabel').textContent = recording ? 'Kayıt sürüyor' : 'Dinliyor';
+    if (recording) {
+      const s = Math.floor((performance.now() - ses.recT0) / 1000);
+      $('recBig').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    } else $('recBig').textContent = passes.length + ' geçiş';
+    const p = ses.last;
+    $('recSub').textContent = !recording && p && p.res.ok
+      ? 'Son geçiş: adım düz. ' + tr(p.res.ad1, 2) + ' · çift adım ' + tr(p.res.ad2, 2) + ' · kadans ' + p.res.cadence.toFixed(0)
+      : (recording ? 'Hasta 3 saniye durunca kayıt biter.' : 'Hasta yürüyünce kayıt başlar.');
+  }
+  async function arm() {
     $('homeMsg').hidden = true;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -493,52 +732,46 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
         if (ans !== 'granted') { homeError('Hareket sensörü izni verilmedi. Safari ayarlarından bu site için izni açıp sayfayı yenile.'); return; }
       } catch (e) { homeError('Hareket sensörü izni alınamadı. Sayfanın https adresinden açıldığını kontrol et.'); return; }
     }
-    evCount = 0; recording = false;
-    buf = { t: [], ax: [], ay: [], az: [], gx: [], gy: [], gz: [] };
+    passes = []; cur = 0; isSample = false; save();
+    ses = { ring: Object.fromEntries(KEYS.map((k) => [k, []])), det: GaitCore.detector(), recFrom: null, recT0: 0, evCount: 0, last: null };
     window.addEventListener('devicemotion', onMotion);
-    lockScreenOn();
-    $('holdBtn').hidden = true; $('recLabel').textContent = 'Hasta hazır beklesin';
-    show('rec');
-    for (let i = COUNT; i >= 1; i--) { $('recBig').textContent = String(i); beep(660, 0.12); await sleep(1000); }
-    if (evCount === 0) {
-      window.removeEventListener('devicemotion', onMotion); lockScreenOff();
+    wakeOn();
+    $('rec').classList.remove('recording');
+    drawSession(); show('rec');
+    beep(660, 0.12);
+    uiTick = setInterval(drawSession, 250);
+    await sleep(2500);
+    if (ses && ses.evCount === 0) {
+      endSession();
       homeError('Sensör verisi gelmiyor. Sayfayı telefonda, tarayıcıda ve https adresinden aç. Claude içindeki önizlemede sensör çalışmaz.');
-      return;
     }
-    beep(990, 0.6);
-    recording = true; recStart = performance.now(); lastStamp = new Date();
-    $('recLabel').textContent = 'Kayıt sürüyor'; $('recBig').textContent = '0:00'; $('holdBtn').hidden = false;
-    tick = setInterval(() => {
-      const s = Math.floor((performance.now() - recStart) / 1000);
-      $('recBig').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-    }, 250);
-    maxTimer = setTimeout(() => finish(0), MAX_S * 1000);
   }
-
-  function finish(holdSeconds) {
-    if (!recording) return;
-    recording = false;
-    clearInterval(tick); clearTimeout(maxTimer); clearTimeout(holdTimer);
+  function endSession() {
+    clearInterval(uiTick); clearTimeout(holdTimer); holdTimer = null;
     $('holdBtn').classList.remove('holding');
     window.removeEventListener('devicemotion', onMotion);
-    lockScreenOff();
-    beep(520, 0.35);
-    lastRaw = buf;
-    const n = buf.t.length;
-    let rec = buf;
-    if (n > 0 && holdSeconds > 0) {
-      const cut = buf.t[n - 1] - (holdSeconds + 0.3);
-      let k = n; while (k > 0 && buf.t[k - 1] > cut) k--;
-      rec = {}; for (const key in buf) rec[key] = buf[key].slice(0, k);
-    }
-    openResult(rec, false);
+    wakeOff(); ses = null;
   }
-
+  function finishSession() {
+    if (!ses) return;
+    const ring = ses.ring, n = ring.t.length;
+    const tEnd = n ? ring.t[n - 1] - (HOLD_MS / 1000 + 0.3) : 0;
+    if (ses.recFrom !== null) closePass(tEnd, true);
+    else if (!passes.length && n) {
+      ses.recFrom = ring.t[0];
+      const fb = closePass(tEnd, true);
+      if (fb && !fb.res.ok && fb.res.flags.includes('still')) { passes = []; save(); }
+    }
+    endSession();
+    beep(520, 0.35);
+    if (passes.length) { cur = 0; openResults(); }
+    else homeError('Geçiş kaydedilmedi. Kayıtta hareket yoktu ya da kayıt çok kısaydı.');
+  }
   function holdDown(e) {
     e.preventDefault();
-    if (!recording || holdTimer) return;
+    if (!ses || holdTimer) return;
     $('holdBtn').classList.add('holding');
-    holdTimer = setTimeout(() => { holdTimer = null; finish(HOLD_MS / 1000); }, HOLD_MS);
+    holdTimer = setTimeout(() => { holdTimer = null; finishSession(); }, HOLD_MS);
   }
   function holdUp(e) {
     if (e) e.preventDefault();
@@ -546,52 +779,95 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
     $('holdBtn').classList.remove('holding');
   }
 
+  // ---- sonuc ekrani ----
   const TEXT = {
     tooShort: 'Kayıt çok kısa. En az 8 saniyelik yürüyüş gerekli.',
     noWalk: 'Kayıtta yürüyüş bulunamadı.',
-    noRhythm: 'Yürüyüş ritmi bulunamadı. Daha uzun bir geçişle tekrarla.',
+    noRhythm: 'Yürüyüş ritmi bulunamadı. Seçimi değiştir ya da daha uzun bir geçişle tekrarla.',
     fewSteps: (r) => 'Az adım (' + r.steps + '). Seçimi genişlet ya da daha uzun bir geçişle tekrarla.',
-    lowConf: 'Sağ ve sol adım net ayrılamadı. Kemeri sıkıp tekrarla, sayılara güvenme.',
+    lowConf: 'İki bacağın adımları net ayrılamadı. Kemeri sıkıp tekrarla, sayılara güvenme.',
     fallback: 'Jiroskop verisi yok ve telefon dik durmuyor. Adım ile çift adım karışmış olabilir.',
     lowRate: (r) => 'Sensör hızı düşük (' + r.fsActual.toFixed(0) + ' Hz).',
     irregular: 'Ritim düzensiz, kadans yaklaşık değerdir.',
     selShort: 'Seçili bölüm çok kısa. En az 4 saniye seç.',
-    noWalkManual: 'Yürüme bölümü otomatik bulunamadı. Bölümü grafikten elle seç.'
+    still: 'Seçili bölümde hareket yok.',
+    noWalkManual: 'Yürüme bölümü otomatik bulunamadı. Bölümü grafikten elle seç.',
+    groupUnsure: 'Adımların iki bacağa ayrımı güvenilir değil. Renkleri ve bacak farklarını dikkatle oku.'
   };
+  const pct = (x) => '%' + x.toFixed(0);
 
-  function openResult(rec, isSample) {
-    const prep = GaitCore.prepare(rec);
-    cur = { prep, isSample, i0: 0, i1: 0 };
-    if (prep.ok) { const a = prep.auto || [0, prep.n]; cur.i0 = a[0]; cur.i1 = a[1]; }
-    recalc();
+  function openResults() { show('result'); render(); }
+  function recalc() { const p = passes[cur]; p.res = calc(p); save(); render(); }
+
+  function renderTable() {
+    const tb = $('passRows'); tb.textContent = '';
+    passes.forEach((p, k) => {
+      const r = p.res, row = document.createElement('tr');
+      if (k === cur) row.className = 'sel';
+      const cells = [String(k + 1) + (p.manual ? ' (elle)' : '')];
+      if (r.ok) cells.push(String(r.steps), tr(r.ad1, 2), tr(r.ad2, 2), r.cadence.toFixed(0), r.groups ? pct(r.groups.asymTime) : '–', r.groups ? pct(r.groups.asymPeak) : '–');
+      else cells.push('–', '–', '–', '–', '–', '–');
+      for (const c of cells) { const td = document.createElement('td'); td.textContent = c; row.appendChild(td); }
+      row.addEventListener('click', () => { cur = k; render(); });
+      tb.appendChild(row);
+    });
   }
 
-  function recalc() {
-    const p = cur.prep;
-    let res;
-    if (!p.ok) res = { ok: false, flags: p.flags };
-    else { res = GaitCore.measure(p, cur.i0, cur.i1); if (!p.auto) res.flags.unshift('noWalkManual'); }
-    render(res, cur.isSample);
+  function renderLegs(res) {
+    const box = $('legs'); box.textContent = '';
+    const add = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; box.appendChild(s); return s; };
+    const g = res.groups;
+    if (!g) { add('n', 'Adımlar iki bacağa ayrıştırılamadı.'); $('legsNote').textContent = ''; return; }
+    add('h', '').style.textAlign = 'left';
+    const ha = add('h', 'mavi'), hb = add('h', 'turuncu'); add('h', 'fark');
+    ha.insertAdjacentHTML('afterbegin', '<i class="sw a"></i>'); hb.insertAdjacentHTML('afterbegin', '<i class="sw b"></i>');
+    add('n', 'Tepe yüksekliği'); add('v', tr(g.peak[0], 2)); add('v', tr(g.peak[1], 2)); add('v', pct(g.asymPeak));
+    add('n', 'Adım süresi'); add('v', tr(g.dur[0], 2) + ' sn'); add('v', tr(g.dur[1], 2) + ' sn'); add('v', pct(g.asymTime));
+    $('legsNote').textContent = 'Tepe yüksekliği m/s². Adım süresi ' + (g.timeSrc === 'pelvis' ? 'pelvis dönüşünün yön değiştirdiği anlar arasında' : 'bir tepeden sonraki tepeye') + ' ölçülür. Fark, büyük değere göre yüzdedir. ' + g.n[0] + ' ve ' + g.n[1] + ' adım.';
+  }
+
+  function render() {
+    const p = passes[cur], res = p.res;
+    lastRes = res;
+    $('sampleNote').hidden = !isSample;
+    $('csvBtn').hidden = isSample;
+    $('resTag').textContent = isSample ? 'Örnek veri' : 'Kayıt · ' + p.stamp.toLocaleDateString('tr-TR') + ' ' + p.stamp.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + ' · geçiş ' + (cur + 1) + '/' + passes.length;
+    renderTable();
+    const msgs = res.flags.map((f) => typeof TEXT[f] === 'function' ? TEXT[f](res) : TEXT[f]).filter(Boolean);
+    const pill = $('qPill');
+    if (!res.ok) { pill.className = 'pill bad'; pill.textContent = 'Geçersiz'; }
+    else if (msgs.length) { pill.className = 'pill warn'; pill.textContent = 'Dikkat'; }
+    else { pill.className = 'pill ok'; pill.textContent = 'Geçerli'; msgs.push('Geçiş ' + (cur + 1) + ': ' + res.steps + ' adım analiz edildi.'); }
+    $('qText').textContent = msgs.join(' ');
+    $('resBody').style.display = res.ok ? 'flex' : 'none';
+    drawOver(); selLabel(res);
+    if (!res.ok) return;
+    $('vAd1').textContent = tr(res.ad1, 2);
+    $('vAd2').textContent = tr(res.ad2, 2);
+    $('bAd1').style.width = (res.ad1 * 100).toFixed(0) + '%';
+    $('bAd2').style.width = (res.ad2 * 100).toFixed(0) + '%';
+    $('vCad').textContent = res.cadence.toFixed(0);
+    $('resSmall').textContent = res.steps + ' adım · ' + tr(res.duration, 1) + ' sn analiz edildi · sensör ' + res.fsActual.toFixed(0) + ' Hz';
+    renderLegs(res);
+    drawWave(res);
   }
 
   function selLabel(res) {
-    const dur = ((cur.i1 - cur.i0) / GaitCore.FS).toFixed(1).replace('.', ',');
-    $('selText').textContent = 'Seçili bölüm: ' + (res && res.ok ? res.steps + ' adım · ' : '') + dur + ' sn';
-    const a = cur.prep.auto;
-    $('autoBtn').hidden = !a || (a[0] === cur.i0 && a[1] === cur.i1);
+    const p = passes[cur];
+    $('selText').textContent = 'Seçili bölüm: ' + (res && res.ok ? res.steps + ' adım · ' : '') + tr((p.i1 - p.i0) / FS, 1) + ' sn';
+    const a = p.prep.auto;
+    $('autoBtn').hidden = !a || (a[0] === p.i0 && a[1] === p.i1);
   }
-
   function overGeom() {
-    const c = $('over'), W = c.clientWidth, H = c.clientHeight, n = cur.prep.n;
+    const c = $('over'), W = c.clientWidth, H = c.clientHeight, n = passes[cur].prep.n;
     const padL = 14, padR = 14, padT = 6, padB = 20;
     return { c, W, H, n, padL, padR, padT, padB,
       x: (i) => padL + (W - padL - padR) * i / (n - 1),
       inv: (px) => Math.round((px - padL) / (W - padL - padR) * (n - 1)) };
   }
-
   function drawOver() {
-    if (!cur || !cur.prep.ok) return;
-    const q = overGeom(), c = q.c, dpr = window.devicePixelRatio || 1, v = cur.prep.overview, fs = GaitCore.FS;
+    const p = passes[cur]; if (!p) return;
+    const q = overGeom(), c = q.c, dpr = window.devicePixelRatio || 1, v = p.prep.overview;
     if (!q.W) return;
     c.width = Math.round(q.W * dpr); c.height = Math.round(q.H * dpr);
     const g = c.getContext('2d'); g.scale(dpr, dpr);
@@ -612,12 +888,12 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
       }
       g.stroke();
     };
-    const x0 = q.x(cur.i0), x1 = q.x(Math.min(q.n - 1, cur.i1));
+    const x0 = q.x(p.i0), x1 = q.x(Math.min(q.n - 1, p.i1));
     g.lineWidth = 1; g.strokeStyle = col('--line');
     g.beginPath(); g.moveTo(q.padL, mid); g.lineTo(q.W - q.padR, mid); g.stroke();
     g.font = '11px ' + (col('--mono') || 'monospace'); g.fillStyle = col('--muted'); g.textAlign = 'center'; g.textBaseline = 'top';
-    const total = (q.n - 1) / fs, stepS = total > 40 ? 10 : total > 14 ? 5 : 2;
-    for (let s = 0; s <= total; s += stepS) g.fillText(s + ' sn', Math.min(q.W - q.padR - 10, Math.max(q.padL + 10, q.x(s * fs))), q.H - q.padB + 6);
+    const total = (q.n - 1) / FS, stepS = total > 80 ? 20 : total > 40 ? 10 : total > 14 ? 5 : 2;
+    for (let s = 0; s <= total; s += stepS) g.fillText(s + ' sn', Math.min(q.W - q.padR - 10, Math.max(q.padL + 10, q.x(s * FS))), q.H - q.padB + 6);
     g.lineWidth = 1.2; g.lineJoin = 'round';
     g.globalAlpha = 0.45; g.strokeStyle = col('--muted'); trace(); g.globalAlpha = 1;
     g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, q.H); g.clip();
@@ -630,58 +906,31 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
       g.lineWidth = 1.5; g.beginPath(); g.moveTo(X - 3, mid - 4); g.lineTo(X - 3, mid + 4); g.moveTo(X + 3, mid - 4); g.lineTo(X + 3, mid + 4); g.stroke();
     }
   }
-
   function overPx(e) { return e.clientX - $('over').getBoundingClientRect().left; }
   function overDown(e) {
-    if (!cur || !cur.prep.ok) return;
+    const p = passes[cur]; if (!p) return;
     const q = overGeom(), px = overPx(e);
-    drag = Math.abs(px - q.x(cur.i0)) <= Math.abs(px - q.x(cur.i1)) ? 0 : 1;
+    drag = Math.abs(px - q.x(p.i0)) <= Math.abs(px - q.x(p.i1)) ? 0 : 1;
     try { q.c.setPointerCapture(e.pointerId); } catch (err) {}
     overMove(e);
   }
   function overMove(e) {
     if (drag === null) return;
     e.preventDefault();
-    const q = overGeom(), idx = q.inv(overPx(e));
-    if (drag === 0) cur.i0 = Math.max(0, Math.min(idx, cur.i1 - MIN_SEL));
-    else cur.i1 = Math.min(q.n, Math.max(idx, cur.i0 + MIN_SEL));
+    const p = passes[cur], q = overGeom(), idx = q.inv(overPx(e));
+    if (drag === 0) p.i0 = Math.max(0, Math.min(idx, p.i1 - MIN_SEL));
+    else p.i1 = Math.min(q.n, Math.max(idx, p.i0 + MIN_SEL));
     drawOver(); selLabel(null);
   }
   function overUp() { if (drag === null) return; drag = null; recalc(); }
 
-  function render(res, isSample) {
-    lastRes = res;
-    $('sampleNote').hidden = !isSample;
-    $('csvBtn').hidden = isSample || !lastRaw || !lastRaw.t.length;
-    const d = lastStamp || new Date();
-    $('resTag').textContent = isSample ? 'Örnek veri' : 'Kayıt · ' + d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    const msgs = res.flags.map((f) => typeof TEXT[f] === 'function' ? TEXT[f](res) : TEXT[f]).filter(Boolean);
-    const pill = $('qPill');
-    if (!res.ok) { pill.className = 'pill bad'; pill.textContent = 'Geçersiz'; }
-    else if (msgs.length) { pill.className = 'pill warn'; pill.textContent = 'Dikkat'; }
-    else { pill.className = 'pill ok'; pill.textContent = 'Geçerli'; msgs.push(res.steps + ' adım analiz edildi.'); }
-    $('qText').textContent = msgs.join(' ');
-    $('resBody').style.display = res.ok ? 'flex' : 'none';
-    $('overCard').hidden = !(cur && cur.prep.ok);
-    show('result');
-    if (cur && cur.prep.ok) { drawOver(); selLabel(res); }
-    if (!res.ok) return;
-    $('vAd1').textContent = res.ad1.toFixed(2);
-    $('vAd2').textContent = res.ad2.toFixed(2);
-    $('bAd1').style.width = (res.ad1 * 100).toFixed(0) + '%';
-    $('bAd2').style.width = (res.ad2 * 100).toFixed(0) + '%';
-    $('vCad').textContent = res.cadence.toFixed(0);
-    $('resSmall').textContent = res.steps + ' adım · ' + res.duration.toFixed(1) + ' sn analiz edildi · sensör ' + res.fsActual.toFixed(0) + ' Hz';
-    drawWave(res.wave, res.fs);
-  }
-
-  function drawWave(w, fs) {
-    const c = $('wave'), dpr = window.devicePixelRatio || 1;
+  function drawWave(res) {
+    const w = res.wave, w0 = res.waveStart, c = $('wave'), dpr = window.devicePixelRatio || 1;
     const W = c.clientWidth, H = c.clientHeight;
+    if (!W) return;
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     const g = c.getContext('2d'); g.scale(dpr, dpr);
-    const css = getComputedStyle(document.documentElement);
-    const col = (n) => css.getPropertyValue(n).trim();
+    const css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
     const padL = 34, padB = 20, padT = 8, padR = 6;
     let mx = 0; for (let i = 0; i < w.length; i++) mx = Math.max(mx, Math.abs(w[i]));
     const steps = [0.5, 1, 2, 5, 10, 20];
@@ -697,35 +946,64 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
       g.globalAlpha = 1; g.fillText((Math.abs(v) < 1e-9 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v)), padL - 6, y(v));
     }
     g.textAlign = 'center'; g.textBaseline = 'top';
-    const secs = Math.floor((w.length - 1) / fs);
-    for (let s = 0; s <= secs; s++) g.fillText(s + ' sn', Math.min(W - padR - 12, Math.max(padL + 10, x(s * fs))), H - padB + 5);
-    g.strokeStyle = col('--accent'); g.lineWidth = 2; g.lineJoin = 'round';
-    g.beginPath();
-    for (let i = 0; i < w.length; i++) { if (i) g.lineTo(x(i), y(w[i])); else g.moveTo(x(i), y(w[i])); }
-    g.stroke();
+    const secs = Math.floor((w.length - 1) / FS);
+    for (let s = 0; s <= secs; s++) g.fillText(s + ' sn', Math.min(W - padR - 12, Math.max(padL + 10, x(s * FS))), H - padB + 5);
+    const ev = res.events || [], colors = [col('--legA'), col('--legB')];
+    const grp = new Int8Array(w.length).fill(-1);
+    if (res.groups && ev.length > 1) {
+      for (let j = 0; j < w.length; j++) {
+        const abs = w0 + j; let k = 0;
+        while (k + 1 < ev.length && (ev[k].c + ev[k + 1].c) / 2 <= abs) k++;
+        grp[j] = ev[k].g;
+      }
+    }
+    g.lineWidth = 2; g.lineJoin = 'round';
+    let j = 0;
+    while (j < w.length - 1) {
+      let e = j; while (e + 1 < w.length && grp[e + 1] === grp[j]) e++;
+      const end = Math.min(w.length - 1, e + 1);
+      g.strokeStyle = grp[j] < 0 ? col('--accent') : colors[grp[j]];
+      g.beginPath(); g.moveTo(x(j), y(w[j]));
+      for (let i = j + 1; i <= end; i++) g.lineTo(x(i), y(w[i]));
+      g.stroke();
+      j = end;
+    }
+    if (res.groups) for (const e of ev) {
+      const jj = e.i - w0; if (jj < 0 || jj >= w.length) continue;
+      g.fillStyle = colors[e.g]; g.strokeStyle = col('--surface'); g.lineWidth = 1.5;
+      g.beginPath();
+      if (e.g === 0) g.rect(x(jj) - 4, y(w[jj]) - 4, 8, 8); else g.arc(x(jj), y(w[jj]), 4.5, 0, 2 * Math.PI);
+      g.fill(); g.stroke();
+    }
   }
 
-  function stampName(d) {
+  function stampName(d, k) {
     const p = (n) => String(n).padStart(2, '0');
-    return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2) + '-' + p(d.getHours()) + '-' + p(d.getMinutes()) + '-yurume-ham.csv';
+    return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2) + '-' + p(d.getHours()) + '-' + p(d.getMinutes()) + '-yurume-gecis-' + k + '.csv';
   }
   function downloadCsv() {
-    if (!lastRaw) return;
-    const b = lastRaw, rows = ['t_s,ax,ay,az,rot_x,rot_y,rot_z'];
+    const p = passes[cur]; if (!p) return;
+    const b = p.rec, rows = ['t_s,ax,ay,az,rot_x,rot_y,rot_z'];
     const f = (v) => isFinite(v) ? v.toFixed(4) : '';
     for (let i = 0; i < b.t.length; i++) rows.push([(b.t[i] - b.t[0]).toFixed(4), f(b.ax[i]), f(b.ay[i]), f(b.az[i]), f(b.gx[i]), f(b.gy[i]), f(b.gz[i])].join(','));
     const url = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
-    const a = document.createElement('a'); a.href = url; a.download = stampName(lastStamp || new Date());
+    const a = document.createElement('a'); a.href = url; a.download = stampName(p.stamp, cur + 1);
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
+  function sample(kind) {
+    isSample = true; passes = []; cur = 0;
+    for (const seed of [7, 13]) { const p = makePass(GaitCore.synth(kind, seed), false); if (p) passes.push(p); }
+    if (passes.length) openResults();
+  }
 
-  $('startBtn').addEventListener('click', start);
-  $('sampleA').addEventListener('click', () => openResult(GaitCore.synth('duzgun'), true));
-  $('sampleB').addEventListener('click', () => openResult(GaitCore.synth('aksayan'), true));
-  $('againBtn').addEventListener('click', () => show('home'));
+  $('startBtn').addEventListener('click', arm);
+  $('sampleA').addEventListener('click', () => sample('duzgun'));
+  $('sampleB').addEventListener('click', () => sample('aksayan'));
+  $('backBtn').addEventListener('click', () => { if (passes.length) { cur = Math.min(cur, passes.length - 1); openResults(); } });
+  $('againBtn').addEventListener('click', () => { if (isSample) { passes = []; isSample = false; load(); } show('home'); refreshHome(); });
   $('csvBtn').addEventListener('click', downloadCsv);
-  $('autoBtn').addEventListener('click', () => { const a = cur.prep.auto; if (a) { cur.i0 = a[0]; cur.i1 = a[1]; recalc(); } });
+  $('autoBtn').addEventListener('click', () => { const p = passes[cur], a = p.prep.auto; if (a) { p.i0 = a[0]; p.i1 = a[1]; recalc(); } });
   const ov = $('over');
   ov.addEventListener('pointerdown', overDown);
   ov.addEventListener('pointermove', overMove);
@@ -735,7 +1013,7 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) hb.addEventListener(ev, holdUp);
   hb.addEventListener('contextmenu', (e) => e.preventDefault());
   $('rec').addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-  window.addEventListener('resize', () => { if ($('result').hidden) return; drawOver(); if (lastRes && lastRes.ok) drawWave(lastRes.wave, lastRes.fs); });
+  window.addEventListener('resize', () => { if ($('result').hidden || !passes[cur]) return; drawOver(); if (lastRes && lastRes.ok) drawWave(lastRes); });
   (async () => {
     const el = $('offState');
     if (!('serviceWorker' in navigator)) { el.textContent = 'Çevrimdışı kullanım: bu tarayıcıda yok'; return; }
@@ -750,7 +1028,8 @@ if (typeof module !== 'undefined') module.exports = GaitCore;
       el.textContent = ok ? 'Çevrimdışı kullanım: hazır' : 'Çevrimdışı kullanım: hazır değil, internet varken sayfayı yenile';
     } catch (e) { el.textContent = 'Çevrimdışı kullanım: kurulamadı (sw.js dosyası index.html ile aynı klasörde olmalı)'; }
   })();
-  window.addEventListener('beforeunload', (e) => { if (recording) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (ses) { e.preventDefault(); e.returnValue = ''; } });
+  load(); refreshHome();
 })();
 </script>
 </body>
