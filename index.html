@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Yürüme ölçümü</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yürüme">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EEF2F1">
+<style>
+/* Tek sütun ölçüm aleti: açık zemin, mürekkep metin, tek vurgu rengi; sayılar eş aralıklı yazıyla */
+:root{
+  --bg:#EEF2F1; --surface:#FFFFFF; --ink:#13201E; --muted:#566763; --line:#D3DCD9; --accent:#0A6B60; --accent-ink:#FFFFFF;
+  --ok:#1F6B3A; --warn:#8A5A00; --bad:#A3261D; --rec:#0E1A19; --rec-ink:#EAF2F0;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#0F1716; --surface:#172220; --ink:#E6EEEC; --muted:#93A5A1; --line:#2A3936; --accent:#4FC4B4; --accent-ink:#06201C;
+  --ok:#6FD08F; --warn:#E5B454; --bad:#F08A80; --rec:#060B0A; --rec-ink:#EAF2F0;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#0F1716; --surface:#172220; --ink:#E6EEEC; --muted:#93A5A1; --line:#2A3936; --accent:#4FC4B4; --accent-ink:#06201C;
+  --ok:#6FD08F; --warn:#E5B454; --bad:#F08A80; --rec:#060B0A; --rec-ink:#EAF2F0;}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+.screen{max-width:520px;margin:0 auto;padding:24px 18px 40px;display:flex;flex-direction:column;gap:20px}
+[hidden]{display:none!important}
+h1{font-size:28px;line-height:1.15;margin:0;font-weight:600;text-wrap:balance}
+h2{font-size:15px;margin:0;font-weight:600}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.tag{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--muted)}
+.muted{color:var(--muted);font-size:14px}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:14px;padding:20px;font-size:22px;font-weight:600;width:100%}
+.ghost{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px;flex:1 1 140px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.steps li::before{content:counter(s);font-family:var(--mono);font-size:13px;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;background:var(--surface)}
+.msg{background:var(--surface);border:1px solid var(--bad);border-left-width:4px;padding:12px 14px;font-size:15px}
+.samples{border-top:1px solid var(--line);padding-top:18px;display:flex;flex-direction:column;gap:10px}
+</style>
+<main id="home" class="screen">
+  <header>
+    <p class="tag">İlk prototip · v0.3</p>
+    <h1>Yürüme ölçümü</h1>
+  </header>
+  <ol class="steps">
+    <li>Telefonu ekranı dışa bakacak şekilde sakruma kemerle sıkıca sabitle.</li>
+    <li>Başlat'a bas. 5 saniyelik geri sayım biter, uzun bip gelir, hasta yürür.</li>
+    <li>Koridorun sonunda hasta durur. Ekrandaki düğmeyi 2 saniye basılı tut.</li>
+  </ol>
+  <button id="startBtn" class="primary" type="button">Başlat</button>
+  <p id="homeMsg" class="msg" role="alert" hidden></p>
+  <p class="muted">Bip sesi için telefonun sessiz modu kapalı olmalı. Bir geçiş bir kayıttır, dönüş yaptırma.</p>
+  <p class="tag" id="offState">Çevrimdışı kullanım: denetleniyor</p>
+  <section class="samples">
+    <h2>Sensörsüz deneme</h2>
+    <p class="muted">Sonuç ekranını yapay veriyle gösterir. Gerçek ölçüm değildir.</p>
+    <div class="row">
+      <button id="sampleA" class="ghost" type="button">Örnek: düzgün</button>
+      <button id="sampleB" class="ghost" type="button">Örnek: aksayan</button>
+    </div>
+  </section>
+</main>
+
+<style>
+.overlay{position:fixed;inset:0;background:var(--rec);color:var(--rec-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:10}
+#recLabel{font-size:18px;opacity:.8}
+#recBig{font-family:var(--mono);font-size:96px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
+#holdBtn{position:relative;overflow:hidden;width:min(72vw,280px);aspect-ratio:1;border-radius:50%;border:2px solid var(--rec-ink);background:transparent;color:var(--rec-ink);font-size:20px;font-weight:500;line-height:1.3;touch-action:none}
+#holdBtn span{position:relative;z-index:1}
+#holdFill{position:absolute;inset:0;background:#1F8A7B;transform:scaleY(0);transform-origin:bottom;transition:transform .15s linear}
+#holdBtn.holding #holdFill{transform:scaleY(1);transition:transform 2s linear}
+</style>
+<div id="rec" class="overlay" hidden>
+  <p id="recLabel">Hasta hazır beklesin</p>
+  <p id="recBig">5</p>
+  <button id="holdBtn" type="button" hidden><i id="holdFill"></i><span>Bitirmek için<br>2 sn basılı tut</span></button>
+</div>
+
+<style>
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+#wave{display:block;width:100%;height:190px}
+#over{display:block;width:100%;height:132px;touch-action:pan-y;cursor:ew-resize}
+.selrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.link{background:none;border:0;padding:6px 0;color:var(--accent);font-size:14px;text-decoration:underline}
+.cap{font-size:13px;color:var(--muted);margin-bottom:6px}
+.metrics{display:flex;flex-direction:column;gap:10px}
+.metric{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:end}
+.metric .name{font-weight:600;font-size:16px}
+.metric .sub{font-size:13px;color:var(--muted)}
+.metric .val{grid-row:1 / span 2;grid-column:2;font-family:var(--mono);font-size:44px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
+.metric .unit{font-size:14px;color:var(--muted);font-family:var(--sans);margin-left:4px}
+.bar{grid-column:1 / -1;height:8px;border-radius:4px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+.scale{grid-column:1 / -1;display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.quality{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.pill{font-family:var(--mono);font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;margin-top:1px}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)}
+.small{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sampleNote{border:1px dashed var(--warn);color:var(--warn);padding:8px 12px;border-radius:8px;font-size:14px}
+.foot{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+</style>
+<main id="result" class="screen" hidden>
+  <header>
+    <p class="tag" id="resTag">Kayıt</p>
+    <h1>Sonuç</h1>
+  </header>
+  <p id="sampleNote" class="sampleNote" hidden>Örnek veri. Gerçek ölçüm değil.</p>
+  <div class="quality"><span id="qPill" class="pill ok">Geçerli</span><p id="qText"></p></div>
+  <div class="card" id="overCard">
+    <p class="cap">Kaydın tamamı. Ölçüme girecek bölümü iki tutamağı sürükleyerek seç.</p>
+    <canvas id="over" role="img" aria-label="Kaydın tamamı ve seçili bölüm"></canvas>
+    <div class="selrow"><span class="small" id="selText"></span><button id="autoBtn" class="link" type="button" hidden>Otomatik seçime dön</button></div>
+  </div>
+  <div id="resBody" style="display:flex;flex-direction:column;gap:20px">
+    <div class="card">
+      <p class="cap">Dikey ivme, seçili bölümün ortasından 6 saniye (m/s²)</p>
+      <canvas id="wave" role="img" aria-label="Dikey ivme dalgası"></canvas>
+    </div>
+    <div class="metrics">
+      <div class="card metric">
+        <span class="name">Adım düzenliliği</span><span class="val" id="vAd1"></span>
+        <span class="sub">sağ ve sol adımın benzerliği</span>
+        <div class="bar"><i id="bAd1"></i></div>
+        <div class="scale"><span>0</span><span>1</span></div>
+      </div>
+      <div class="card metric">
+        <span class="name">Çift adım düzenliliği</span><span class="val" id="vAd2"></span>
+        <span class="sub">aynı bacağın kendini tekrarı</span>
+        <div class="bar"><i id="bAd2"></i></div>
+        <div class="scale"><span>0</span><span>1</span></div>
+      </div>
+      <div class="card metric">
+        <span class="name">Kadans</span><span class="val"><span id="vCad"></span><span class="unit">adım/dk</span></span>
+        <span class="sub">dakikadaki adım sayısı</span>
+      </div>
+    </div>
+    <p class="small" id="resSmall"></p>
+  </div>
+  <div class="row">
+    <button id="againBtn" class="ghost" type="button">Yeni ölçüm</button>
+    <button id="csvBtn" class="ghost" type="button">Ham veriyi indir (CSV)</button>
+  </div>
+  <p class="foot">İlk prototip. Sayılar kameralı sisteme karşı doğrulanmadı, klinik karar için kullanılmaz. Veri telefondan dışarı çıkmaz.</p>
+</main>
+
+<script>
+const GaitCore = (() => {
+  const FS = 50;
+
+  function resample(rec) {
+    const t = [], cols = { ax: [], ay: [], az: [], gx: [], gy: [], gz: [] };
+    let last = -Infinity;
+    for (let i = 0; i < rec.t.length; i++) {
+      if (!(rec.t[i] > last) || !isFinite(rec.ax[i]) || !isFinite(rec.ay[i]) || !isFinite(rec.az[i])) continue;
+      last = rec.t[i];
+      t.push(rec.t[i]);
+      for (const k in cols) cols[k].push(rec[k] ? rec[k][i] : NaN);
+    }
+    const n = t.length;
+    if (n < 10) return null;
+    const dur = t[n - 1] - t[0];
+    const m = Math.floor(dur * FS) + 1;
+    const out = { n: m, fsActual: (n - 1) / dur, hasGyro: false };
+    let gyroOk = 0;
+    for (let i = 0; i < n; i++) if (isFinite(cols.gx[i]) && isFinite(cols.gy[i]) && isFinite(cols.gz[i])) gyroOk++;
+    out.hasGyro = gyroOk > 0.9 * n;
+    for (const k in cols) {
+      const src = cols[k], dst = new Float64Array(m);
+      if ((k[0] === 'g') && !out.hasGyro) { out[k] = dst; continue; }
+      let j = 0;
+      for (let i = 0; i < m; i++) {
+        const ti = t[0] + i / FS;
+        while (j < n - 2 && t[j + 1] < ti) j++;
+        const span = t[j + 1] - t[j];
+        const w = span > 0 ? Math.min(1, Math.max(0, (ti - t[j]) / span)) : 0;
+        const a = isFinite(src[j]) ? src[j] : 0, b = isFinite(src[j + 1]) ? src[j + 1] : a;
+        dst[i] = a + (b - a) * w;
+      }
+      out[k] = dst;
+    }
+    return out;
+  }
+
+  function lowpass(x, fc) {
+    const w0 = 2 * Math.PI * fc / FS, c = Math.cos(w0), al = Math.sin(w0) / Math.SQRT2;
+    const a0 = 1 + al, b0 = (1 - c) / 2 / a0, b1 = (1 - c) / a0, b2 = b0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+    const pad = Math.min(FS, x.length - 1), n = x.length + 2 * pad;
+    let y = new Float64Array(n);
+    for (let i = 0; i < pad; i++) { y[i] = 2 * x[0] - x[pad - i]; y[n - 1 - i] = 2 * x[x.length - 1] - x[x.length - 1 - pad + i]; }
+    for (let i = 0; i < x.length; i++) y[pad + i] = x[i];
+    const pass = (s) => {
+      const o = new Float64Array(n);
+      let x1 = s[0], x2 = s[0], y1 = s[0], y2 = s[0];
+      for (let i = 0; i < n; i++) {
+        const v = b0 * s[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = s[i]; y2 = y1; y1 = v; o[i] = v;
+      }
+      return o;
+    };
+    y = pass(y); y.reverse(); y = pass(y); y.reverse();
+    return y.slice(pad, pad + x.length);
+  }
+
+  function demean(x) {
+    let s = 0; for (let i = 0; i < x.length; i++) s += x[i];
+    const m = s / x.length, o = new Float64Array(x.length);
+    for (let i = 0; i < x.length; i++) o[i] = x[i] - m;
+    return o;
+  }
+
+  function autocorr(x, maxLag) {
+    const n = x.length, o = new Float64Array(maxLag + 1);
+    let a0 = 0; for (let i = 0; i < n; i++) a0 += x[i] * x[i];
+    a0 /= n;
+    if (!(a0 > 0)) return o;
+    for (let m = 0; m <= maxLag; m++) {
+      let s = 0; for (let i = 0; i + m < n; i++) s += x[i] * x[i + m];
+      o[m] = s / (n - m) / a0;
+    }
+    return o;
+  }
+
+  function project(rs, u, kx, ky, kz, i0, i1) {
+    const o = new Float64Array(i1 - i0);
+    for (let i = i0; i < i1; i++) o[i - i0] = rs[kx][i] * u[0] + rs[ky][i] * u[1] + rs[kz][i] * u[2];
+    return o;
+  }
+
+  function meanVec(rs, i0, i1) {
+    let x = 0, y = 0, z = 0;
+    for (let i = i0; i < i1; i++) { x += rs.ax[i]; y += rs.ay[i]; z += rs.az[i]; }
+    const n = i1 - i0; x /= n; y /= n; z /= n;
+    const mag = Math.hypot(x, y, z) || 1;
+    return [x / mag, y / mag, z / mag];
+  }
+
+  function walkingSegment(v) {
+    const n = v.length, half = Math.round(0.75 * FS);
+    const cs = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) cs[i + 1] = cs[i] + v[i] * v[i];
+    const rms = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - half), b = Math.min(n, i + half + 1);
+      rms[i] = Math.sqrt((cs[b] - cs[a]) / (b - a));
+    }
+    const sorted = Array.from(rms).sort((p, q) => p - q);
+    const p90 = sorted[Math.floor(0.9 * (n - 1))];
+    if (p90 < 0.15) return null;
+    const thr = Math.max(0.35 * p90, 0.1);
+    const runs = [];
+    let start = -1;
+    for (let i = 0; i <= n; i++) {
+      const on = i < n && rms[i] > thr;
+      if (on && start < 0) start = i;
+      if (!on && start >= 0) { runs.push([start, i]); start = -1; }
+    }
+    const merged = [];
+    for (const r of runs) {
+      const lastRun = merged[merged.length - 1];
+      if (lastRun && r[0] - lastRun[1] < 0.2 * FS) lastRun[1] = r[1]; else merged.push(r.slice());
+    }
+    let best = null;
+    for (const r of merged) if (!best || r[1] - r[0] > best[1] - best[0]) best = r;
+    if (best && best[1] - best[0] > 4 * half) { best[0] += half; best[1] -= half; }
+    return best;
+  }
+
+  function peaks(x, lo, hi) {
+    const out = [];
+    for (let m = Math.max(1, lo); m <= Math.min(hi, x.length - 2); m++) {
+      if (x[m] >= x[m - 1] && x[m] > x[m + 1]) out.push(m);
+    }
+    return out;
+  }
+
+  function argmaxIn(x, lo, hi) {
+    lo = Math.max(0, lo); hi = Math.min(x.length - 1, hi);
+    let b = lo; for (let m = lo; m <= hi; m++) if (x[m] > x[b]) b = m;
+    return b;
+  }
+
+  function signals(rs, i0, i1) {
+    const g = meanVec(rs, i0, i1);
+    const full = (kx, ky, kz, u) => lowpass(project(rs, u, kx, ky, kz, 0, rs.n), 8).slice(i0, i1);
+    const sig = { g, v: demean(full('ax', 'ay', 'az', g)), ml: null, yaw: null };
+    const cx = g[1], cy = -g[0], cm = Math.hypot(cx, cy);
+    if (cm > 0.35) sig.ml = demean(full('ax', 'ay', 'az', [cx / cm, cy / cm, 0]));
+    if (rs.hasGyro) sig.yaw = demean(full('gx', 'gy', 'gz', g));
+    return sig;
+  }
+
+  function strideLag(sig) {
+    const n = sig.v.length;
+    const maxLag = Math.min(Math.round(4 * FS), Math.floor(n / 2));
+    const minLag = Math.round(0.7 * FS);
+    if (maxLag <= minLag + 2) return null;
+    const acV = autocorr(sig.v, maxLag);
+    const anti = [];
+    if (sig.yaw) anti.push(autocorr(sig.yaw, maxLag));
+    if (sig.ml) anti.push(autocorr(sig.ml, maxLag));
+    if (anti.length) {
+      const s = new Float64Array(maxLag + 1), a = new Float64Array(maxLag + 1);
+      for (let m = 0; m <= maxLag; m++) {
+        let q = 0; for (const c of anti) q += c[m];
+        a[m] = q / anti.length; s[m] = a[m] + 0.5 * acV[m];
+      }
+      const pk = peaks(s, minLag, maxLag - 1);
+      if (!pk.length) return null;
+      let top = pk[0]; for (const m of pk) if (s[m] > s[top]) top = m;
+      let pick = top;
+      for (const m of pk) if (s[m] >= 0.8 * s[top]) { pick = m; break; }
+      return { lag: pick, conf: a[pick], fallback: false };
+    }
+    const pk = peaks(acV, Math.round(0.35 * FS), maxLag - 1);
+    if (!pk.length) return null;
+    let top = pk[0]; for (const m of pk) if (acV[m] > acV[top]) top = m;
+    const h = argmaxIn(acV, Math.round(0.4 * top), Math.round(0.6 * top));
+    const halfIsPeak = h > Math.round(0.4 * top) && h < Math.round(0.6 * top) && acV[h] > 0.15;
+    let lag = top;
+    if (!halfIsPeak && 2 * top <= maxLag) lag = argmaxIn(acV, Math.round(1.8 * top), Math.min(maxLag, Math.round(2.2 * top)));
+    return { lag, conf: 0, fallback: true };
+  }
+
+  function prepare(rec) {
+    const p = { ok: false, flags: [], auto: null };
+    const rs = resample(rec);
+    if (!rs || rs.n < 4 * FS) { p.flags.push('tooShort'); return p; }
+    p.ok = true; p.rs = rs; p.fs = FS; p.n = rs.n;
+    p.fsActual = rs.fsActual;
+    if (rs.fsActual < 30) p.flags.push('lowRate');
+    p.overview = demean(lowpass(project(rs, meanVec(rs, 0, rs.n), 'ax', 'ay', 'az', 0, rs.n), 8));
+    const seg = walkingSegment(p.overview);
+    if (!seg || seg[1] - seg[0] < 3 * FS) { p.flags.push('noWalk'); return p; }
+    let i0 = seg[0], i1 = seg[1];
+    const st = strideLag(signals(rs, i0, i1));
+    if (st && (i1 - i0) - 2 * st.lag >= 4 * st.lag) { i0 += st.lag; i1 -= st.lag; }
+    p.auto = [i0, i1];
+    return p;
+  }
+
+  function measure(p, i0, i1) {
+    const res = { ok: false, flags: p.flags.filter((f) => f === 'lowRate'), fsActual: p.fsActual, fs: FS };
+    i0 = Math.max(0, Math.round(i0)); i1 = Math.min(p.n, Math.round(i1));
+    res.sel = [i0, i1];
+    if (i1 - i0 < 4 * FS) { res.flags.push('selShort'); return res; }
+    const sig = signals(p.rs, i0, i1);
+    const st = strideLag(sig);
+    if (!st) { res.flags.push('noRhythm'); return res; }
+    const n = sig.v.length;
+    const maxLag = Math.min(Math.floor(n / 2), Math.round(1.15 * st.lag) + 1);
+    const acV = autocorr(sig.v, Math.min(Math.round(4 * FS), Math.floor(n / 2)));
+    const l2 = argmaxIn(acV, Math.round(0.9 * st.lag), Math.min(maxLag, acV.length - 1));
+    const lo = Math.round(0.35 * l2), hi = Math.round(0.65 * l2);
+    let l1 = argmaxIn(acV, lo, hi);
+    if (l1 === lo || l1 === hi) l1 = Math.round(l2 / 2);
+    const stepT = l2 / 2 / FS;
+    res.ok = true;
+    res.ad1 = Math.max(0, Math.min(1, acV[l1]));
+    res.ad2 = Math.max(0, Math.min(1, acV[l2]));
+    res.strideTime = l2 / FS;
+    res.cadence = 60 / stepT;
+    res.duration = n / FS;
+    res.steps = Math.round(res.duration / stepT);
+    res.conf = st.conf;
+    const w = Math.min(n, 6 * FS), w0 = Math.floor((n - w) / 2);
+    res.wave = sig.v.slice(w0, w0 + w);
+    if (st.fallback) res.flags.push('fallback');
+    else if (st.conf < 0.2) res.flags.push('lowConf');
+    if (res.steps < 10) res.flags.push('fewSteps');
+    if (res.ad2 < 0.3) res.flags.push('irregular');
+    return res;
+  }
+
+  function analyze(rec) {
+    const p = prepare(rec);
+    if (!p.ok || !p.auto) return { ok: false, flags: p.flags };
+    return measure(p, p.auto[0], p.auto[1]);
+  }
+
+  function synth(kind, seed) {
+    let s = seed || 7;
+    const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+    const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) / 0.707; };
+    const p = {
+      duzgun: { tR: 0.54, tL: 0.54, aR: 1, aL: 1, jit: 0.015, amp: 2.6 },
+      aksayan: { tR: 0.50, tL: 0.64, aR: 1, aL: 0.42, jit: 0.02, amp: 2.2 }
+    }[kind];
+    const fs = 60, stand = 2.5, walk = 16, total = stand + walk + 2.5;
+    const steps = [];
+    let tt = stand, right = true;
+    while (tt < stand + walk) {
+      const d = (right ? p.tR : p.tL) * (1 + p.jit * gauss());
+      steps.push({ t: tt, d, right, a: (right ? p.aR : p.aL) * (1 + 2 * p.jit * gauss()) });
+      tt += d; right = !right;
+    }
+    const th = 18 * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
+    const rec = { t: [], ax: [], ay: [], az: [], gx: [], gy: [], gz: [] };
+    let k = 0;
+    for (let i = 0; i < total * fs; i++) {
+      const t = i / fs + 0.002 * (rnd() - 0.5);
+      while (k < steps.length - 1 && t >= steps[k].t + steps[k].d) k++;
+      let V = 0, ML = 0, AP = 0, yaw = 0;
+      const st = steps[k];
+      if (t >= st.t && t < st.t + st.d) {
+        const ph = (t - st.t) / st.d, sgn = st.right ? 1 : -1;
+        const sharp = st.right ? 1 : (kind === 'aksayan' ? 0.4 : 1);
+        V = p.amp * st.a * (Math.exp(-Math.pow((ph - 0.14) / 0.07, 2)) * sharp + 0.55 * Math.sin(2 * Math.PI * ph - 0.6) - 0.1);
+        ML = sgn * 0.9 * st.a * Math.sin(Math.PI * ph);
+        AP = 0.8 * st.a * Math.sin(2 * Math.PI * ph + 0.4);
+        yaw = sgn * 28 * st.a * Math.sin(Math.PI * ph);
+      }
+      V += 0.12 * gauss(); ML += 0.1 * gauss(); AP += 0.1 * gauss(); yaw += 1.5 * gauss();
+      const Vg = V + 9.81;
+      rec.t.push(t);
+      rec.ax.push(ML);
+      rec.ay.push(cs * Vg + sn * AP);
+      rec.az.push(-sn * Vg + cs * AP);
+      rec.gx.push(0.3 * gauss());
+      rec.gy.push(cs * yaw);
+      rec.gz.push(-sn * yaw);
+    }
+    return rec;
+  }
+
+  return { prepare, measure, analyze, synth, FS };
+})();
+if (typeof module !== 'undefined') module.exports = GaitCore;
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const HOLD_MS = 2000, COUNT = 5, MAX_S = 180;
+  let actx = null, wake = null, recording = false, evCount = 0, buf = null, lastRaw = null, lastStamp = null;
+  let holdTimer = null, tick = null, recStart = 0, maxTimer = null, lastRes = null, cur = null, drag = null;
+  const MIN_SEL = 4 * GaitCore.FS;
+
+  function show(id) { for (const s of ['home', 'rec', 'result']) $(s).hidden = s !== id; window.scrollTo(0, 0); }
+  function homeError(text) { $('homeMsg').textContent = text; $('homeMsg').hidden = false; show('home'); }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function beep(freq, dur) {
+    if (!actx) return;
+    try {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.7, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.start(t); o.stop(t + dur + 0.03);
+    } catch (e) {}
+  }
+
+  async function lockScreenOn() { try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  function lockScreenOff() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
+  document.addEventListener('visibilitychange', () => { if (recording && document.visibilityState === 'visible') lockScreenOn(); });
+
+  function onMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    if (!a || a.x == null || a.y == null || a.z == null) return;
+    evCount++;
+    if (!recording) return;
+    const r = e.rotationRate;
+    buf.t.push((e.timeStamp > 0 ? e.timeStamp : performance.now()) / 1000);
+    buf.ax.push(a.x); buf.ay.push(a.y); buf.az.push(a.z);
+    buf.gx.push(r && r.beta != null ? r.beta : NaN);
+    buf.gy.push(r && r.gamma != null ? r.gamma : NaN);
+    buf.gz.push(r && r.alpha != null ? r.alpha : NaN);
+  }
+
+  async function start() {
+    $('homeMsg').hidden = true;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { actx = actx || new AC(); if (actx.state === 'suspended') actx.resume(); }
+    } catch (e) {}
+    if (typeof DeviceMotionEvent === 'undefined') { homeError('Bu cihazda hareket sensörü yok. Sayfayı telefonda aç.'); return; }
+    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      try {
+        const ans = await DeviceMotionEvent.requestPermission();
+        if (ans !== 'granted') { homeError('Hareket sensörü izni verilmedi. Safari ayarlarından bu site için izni açıp sayfayı yenile.'); return; }
+      } catch (e) { homeError('Hareket sensörü izni alınamadı. Sayfanın https adresinden açıldığını kontrol et.'); return; }
+    }
+    evCount = 0; recording = false;
+    buf = { t: [], ax: [], ay: [], az: [], gx: [], gy: [], gz: [] };
+    window.addEventListener('devicemotion', onMotion);
+    lockScreenOn();
+    $('holdBtn').hidden = true; $('recLabel').textContent = 'Hasta hazır beklesin';
+    show('rec');
+    for (let i = COUNT; i >= 1; i--) { $('recBig').textContent = String(i); beep(660, 0.12); await sleep(1000); }
+    if (evCount === 0) {
+      window.removeEventListener('devicemotion', onMotion); lockScreenOff();
+      homeError('Sensör verisi gelmiyor. Sayfayı telefonda, tarayıcıda ve https adresinden aç. Claude içindeki önizlemede sensör çalışmaz.');
+      return;
+    }
+    beep(990, 0.6);
+    recording = true; recStart = performance.now(); lastStamp = new Date();
+    $('recLabel').textContent = 'Kayıt sürüyor'; $('recBig').textContent = '0:00'; $('holdBtn').hidden = false;
+    tick = setInterval(() => {
+      const s = Math.floor((performance.now() - recStart) / 1000);
+      $('recBig').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }, 250);
+    maxTimer = setTimeout(() => finish(0), MAX_S * 1000);
+  }
+
+  function finish(holdSeconds) {
+    if (!recording) return;
+    recording = false;
+    clearInterval(tick); clearTimeout(maxTimer); clearTimeout(holdTimer);
+    $('holdBtn').classList.remove('holding');
+    window.removeEventListener('devicemotion', onMotion);
+    lockScreenOff();
+    beep(520, 0.35);
+    lastRaw = buf;
+    const n = buf.t.length;
+    let rec = buf;
+    if (n > 0 && holdSeconds > 0) {
+      const cut = buf.t[n - 1] - (holdSeconds + 0.3);
+      let k = n; while (k > 0 && buf.t[k - 1] > cut) k--;
+      rec = {}; for (const key in buf) rec[key] = buf[key].slice(0, k);
+    }
+    openResult(rec, false);
+  }
+
+  function holdDown(e) {
+    e.preventDefault();
+    if (!recording || holdTimer) return;
+    $('holdBtn').classList.add('holding');
+    holdTimer = setTimeout(() => { holdTimer = null; finish(HOLD_MS / 1000); }, HOLD_MS);
+  }
+  function holdUp(e) {
+    if (e) e.preventDefault();
+    clearTimeout(holdTimer); holdTimer = null;
+    $('holdBtn').classList.remove('holding');
+  }
+
+  const TEXT = {
+    tooShort: 'Kayıt çok kısa. En az 8 saniyelik yürüyüş gerekli.',
+    noWalk: 'Kayıtta yürüyüş bulunamadı.',
+    noRhythm: 'Yürüyüş ritmi bulunamadı. Daha uzun bir geçişle tekrarla.',
+    fewSteps: (r) => 'Az adım (' + r.steps + '). Seçimi genişlet ya da daha uzun bir geçişle tekrarla.',
+    lowConf: 'Sağ ve sol adım net ayrılamadı. Kemeri sıkıp tekrarla, sayılara güvenme.',
+    fallback: 'Jiroskop verisi yok ve telefon dik durmuyor. Adım ile çift adım karışmış olabilir.',
+    lowRate: (r) => 'Sensör hızı düşük (' + r.fsActual.toFixed(0) + ' Hz).',
+    irregular: 'Ritim düzensiz, kadans yaklaşık değerdir.',
+    selShort: 'Seçili bölüm çok kısa. En az 4 saniye seç.',
+    noWalkManual: 'Yürüme bölümü otomatik bulunamadı. Bölümü grafikten elle seç.'
+  };
+
+  function openResult(rec, isSample) {
+    const prep = GaitCore.prepare(rec);
+    cur = { prep, isSample, i0: 0, i1: 0 };
+    if (prep.ok) { const a = prep.auto || [0, prep.n]; cur.i0 = a[0]; cur.i1 = a[1]; }
+    recalc();
+  }
+
+  function recalc() {
+    const p = cur.prep;
+    let res;
+    if (!p.ok) res = { ok: false, flags: p.flags };
+    else { res = GaitCore.measure(p, cur.i0, cur.i1); if (!p.auto) res.flags.unshift('noWalkManual'); }
+    render(res, cur.isSample);
+  }
+
+  function selLabel(res) {
+    const dur = ((cur.i1 - cur.i0) / GaitCore.FS).toFixed(1).replace('.', ',');
+    $('selText').textContent = 'Seçili bölüm: ' + (res && res.ok ? res.steps + ' adım · ' : '') + dur + ' sn';
+    const a = cur.prep.auto;
+    $('autoBtn').hidden = !a || (a[0] === cur.i0 && a[1] === cur.i1);
+  }
+
+  function overGeom() {
+    const c = $('over'), W = c.clientWidth, H = c.clientHeight, n = cur.prep.n;
+    const padL = 14, padR = 14, padT = 6, padB = 20;
+    return { c, W, H, n, padL, padR, padT, padB,
+      x: (i) => padL + (W - padL - padR) * i / (n - 1),
+      inv: (px) => Math.round((px - padL) / (W - padL - padR) * (n - 1)) };
+  }
+
+  function drawOver() {
+    if (!cur || !cur.prep.ok) return;
+    const q = overGeom(), c = q.c, dpr = window.devicePixelRatio || 1, v = cur.prep.overview, fs = GaitCore.FS;
+    if (!q.W) return;
+    c.width = Math.round(q.W * dpr); c.height = Math.round(q.H * dpr);
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement), col = (k) => css.getPropertyValue(k).trim();
+    const plotW = q.W - q.padL - q.padR, plotH = q.H - q.padT - q.padB, mid = q.padT + plotH / 2;
+    let mx = 1e-6; for (let i = 0; i < q.n; i++) mx = Math.max(mx, Math.abs(v[i]));
+    const y = (val) => mid - (plotH / 2 - 2) * val / mx;
+    const trace = () => {
+      g.beginPath();
+      const cols = Math.max(1, Math.floor(plotW));
+      for (let px = 0; px <= cols; px++) {
+        const a = Math.floor(px * (q.n - 1) / cols), b = Math.min(q.n - 1, Math.floor((px + 1) * (q.n - 1) / cols));
+        let lo = v[a], hi = v[a];
+        for (let i = a; i <= b; i++) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; }
+        const X = q.padL + px;
+        if (px) g.lineTo(X, y(hi)); else g.moveTo(X, y(hi));
+        g.lineTo(X, y(lo));
+      }
+      g.stroke();
+    };
+    const x0 = q.x(cur.i0), x1 = q.x(Math.min(q.n - 1, cur.i1));
+    g.lineWidth = 1; g.strokeStyle = col('--line');
+    g.beginPath(); g.moveTo(q.padL, mid); g.lineTo(q.W - q.padR, mid); g.stroke();
+    g.font = '11px ' + (col('--mono') || 'monospace'); g.fillStyle = col('--muted'); g.textAlign = 'center'; g.textBaseline = 'top';
+    const total = (q.n - 1) / fs, stepS = total > 40 ? 10 : total > 14 ? 5 : 2;
+    for (let s = 0; s <= total; s += stepS) g.fillText(s + ' sn', Math.min(q.W - q.padR - 10, Math.max(q.padL + 10, q.x(s * fs))), q.H - q.padB + 6);
+    g.lineWidth = 1.2; g.lineJoin = 'round';
+    g.globalAlpha = 0.45; g.strokeStyle = col('--muted'); trace(); g.globalAlpha = 1;
+    g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, q.H); g.clip();
+    g.fillStyle = col('--accent'); g.globalAlpha = 0.09; g.fillRect(x0, q.padT, x1 - x0, plotH); g.globalAlpha = 1;
+    g.strokeStyle = col('--accent'); g.lineWidth = 1.5; trace(); g.restore();
+    for (const X of [x0, x1]) {
+      g.strokeStyle = col('--ink'); g.lineWidth = 2;
+      g.beginPath(); g.moveTo(X, q.padT); g.lineTo(X, q.padT + plotH); g.stroke();
+      g.beginPath(); g.arc(X, mid, 10, 0, 2 * Math.PI); g.fillStyle = col('--surface'); g.fill(); g.stroke();
+      g.lineWidth = 1.5; g.beginPath(); g.moveTo(X - 3, mid - 4); g.lineTo(X - 3, mid + 4); g.moveTo(X + 3, mid - 4); g.lineTo(X + 3, mid + 4); g.stroke();
+    }
+  }
+
+  function overPx(e) { return e.clientX - $('over').getBoundingClientRect().left; }
+  function overDown(e) {
+    if (!cur || !cur.prep.ok) return;
+    const q = overGeom(), px = overPx(e);
+    drag = Math.abs(px - q.x(cur.i0)) <= Math.abs(px - q.x(cur.i1)) ? 0 : 1;
+    try { q.c.setPointerCapture(e.pointerId); } catch (err) {}
+    overMove(e);
+  }
+  function overMove(e) {
+    if (drag === null) return;
+    e.preventDefault();
+    const q = overGeom(), idx = q.inv(overPx(e));
+    if (drag === 0) cur.i0 = Math.max(0, Math.min(idx, cur.i1 - MIN_SEL));
+    else cur.i1 = Math.min(q.n, Math.max(idx, cur.i0 + MIN_SEL));
+    drawOver(); selLabel(null);
+  }
+  function overUp() { if (drag === null) return; drag = null; recalc(); }
+
+  function render(res, isSample) {
+    lastRes = res;
+    $('sampleNote').hidden = !isSample;
+    $('csvBtn').hidden = isSample || !lastRaw || !lastRaw.t.length;
+    const d = lastStamp || new Date();
+    $('resTag').textContent = isSample ? 'Örnek veri' : 'Kayıt · ' + d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const msgs = res.flags.map((f) => typeof TEXT[f] === 'function' ? TEXT[f](res) : TEXT[f]).filter(Boolean);
+    const pill = $('qPill');
+    if (!res.ok) { pill.className = 'pill bad'; pill.textContent = 'Geçersiz'; }
+    else if (msgs.length) { pill.className = 'pill warn'; pill.textContent = 'Dikkat'; }
+    else { pill.className = 'pill ok'; pill.textContent = 'Geçerli'; msgs.push(res.steps + ' adım analiz edildi.'); }
+    $('qText').textContent = msgs.join(' ');
+    $('resBody').style.display = res.ok ? 'flex' : 'none';
+    $('overCard').hidden = !(cur && cur.prep.ok);
+    show('result');
+    if (cur && cur.prep.ok) { drawOver(); selLabel(res); }
+    if (!res.ok) return;
+    $('vAd1').textContent = res.ad1.toFixed(2);
+    $('vAd2').textContent = res.ad2.toFixed(2);
+    $('bAd1').style.width = (res.ad1 * 100).toFixed(0) + '%';
+    $('bAd2').style.width = (res.ad2 * 100).toFixed(0) + '%';
+    $('vCad').textContent = res.cadence.toFixed(0);
+    $('resSmall').textContent = res.steps + ' adım · ' + res.duration.toFixed(1) + ' sn analiz edildi · sensör ' + res.fsActual.toFixed(0) + ' Hz';
+    drawWave(res.wave, res.fs);
+  }
+
+  function drawWave(w, fs) {
+    const c = $('wave'), dpr = window.devicePixelRatio || 1;
+    const W = c.clientWidth, H = c.clientHeight;
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement);
+    const col = (n) => css.getPropertyValue(n).trim();
+    const padL = 34, padB = 20, padT = 8, padR = 6;
+    let mx = 0; for (let i = 0; i < w.length; i++) mx = Math.max(mx, Math.abs(w[i]));
+    const steps = [0.5, 1, 2, 5, 10, 20];
+    let st = steps[steps.length - 1]; for (const s of steps) if (mx / s <= 2.6) { st = s; break; }
+    const top = Math.max(st, Math.ceil(mx / st) * st);
+    const x = (i) => padL + (W - padL - padR) * i / (w.length - 1);
+    const y = (v) => padT + (H - padT - padB) * (1 - (v + top) / (2 * top));
+    g.font = '11px ' + (col('--mono') || 'monospace'); g.fillStyle = col('--muted'); g.strokeStyle = col('--line'); g.lineWidth = 1;
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let v = -top; v <= top + 1e-9; v += st) {
+      g.globalAlpha = Math.abs(v) < 1e-9 ? 1 : 0.6;
+      g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(W - padR, y(v)); g.stroke();
+      g.globalAlpha = 1; g.fillText((Math.abs(v) < 1e-9 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v)), padL - 6, y(v));
+    }
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    const secs = Math.floor((w.length - 1) / fs);
+    for (let s = 0; s <= secs; s++) g.fillText(s + ' sn', Math.min(W - padR - 12, Math.max(padL + 10, x(s * fs))), H - padB + 5);
+    g.strokeStyle = col('--accent'); g.lineWidth = 2; g.lineJoin = 'round';
+    g.beginPath();
+    for (let i = 0; i < w.length; i++) { if (i) g.lineTo(x(i), y(w[i])); else g.moveTo(x(i), y(w[i])); }
+    g.stroke();
+  }
+
+  function stampName(d) {
+    const p = (n) => String(n).padStart(2, '0');
+    return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2) + '-' + p(d.getHours()) + '-' + p(d.getMinutes()) + '-yurume-ham.csv';
+  }
+  function downloadCsv() {
+    if (!lastRaw) return;
+    const b = lastRaw, rows = ['t_s,ax,ay,az,rot_x,rot_y,rot_z'];
+    const f = (v) => isFinite(v) ? v.toFixed(4) : '';
+    for (let i = 0; i < b.t.length; i++) rows.push([(b.t[i] - b.t[0]).toFixed(4), f(b.ax[i]), f(b.ay[i]), f(b.az[i]), f(b.gx[i]), f(b.gy[i]), f(b.gz[i])].join(','));
+    const url = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+    const a = document.createElement('a'); a.href = url; a.download = stampName(lastStamp || new Date());
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  $('startBtn').addEventListener('click', start);
+  $('sampleA').addEventListener('click', () => openResult(GaitCore.synth('duzgun'), true));
+  $('sampleB').addEventListener('click', () => openResult(GaitCore.synth('aksayan'), true));
+  $('againBtn').addEventListener('click', () => show('home'));
+  $('csvBtn').addEventListener('click', downloadCsv);
+  $('autoBtn').addEventListener('click', () => { const a = cur.prep.auto; if (a) { cur.i0 = a[0]; cur.i1 = a[1]; recalc(); } });
+  const ov = $('over');
+  ov.addEventListener('pointerdown', overDown);
+  ov.addEventListener('pointermove', overMove);
+  for (const ev of ['pointerup', 'pointercancel']) ov.addEventListener(ev, overUp);
+  const hb = $('holdBtn');
+  hb.addEventListener('pointerdown', holdDown);
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) hb.addEventListener(ev, holdUp);
+  hb.addEventListener('contextmenu', (e) => e.preventDefault());
+  $('rec').addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  window.addEventListener('resize', () => { if ($('result').hidden) return; drawOver(); if (lastRes && lastRes.ok) drawWave(lastRes.wave, lastRes.fs); });
+  (async () => {
+    const el = $('offState');
+    if (!('serviceWorker' in navigator)) { el.textContent = 'Çevrimdışı kullanım: bu tarayıcıda yok'; return; }
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      let ok = false;
+      for (let i = 0; i < 20 && !ok; i++) {
+        ok = !!(await caches.match('./index.html')) || !!(await caches.match('./'));
+        if (!ok) await sleep(300);
+      }
+      el.textContent = ok ? 'Çevrimdışı kullanım: hazır' : 'Çevrimdışı kullanım: hazır değil, internet varken sayfayı yenile';
+    } catch (e) { el.textContent = 'Çevrimdışı kullanım: kurulamadı (sw.js dosyası index.html ile aynı klasörde olmalı)'; }
+  })();
+  window.addEventListener('beforeunload', (e) => { if (recording) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+</body>
+</html>
